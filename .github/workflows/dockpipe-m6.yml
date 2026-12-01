@@ -1,0 +1,61 @@
+name: Dockpipe M6 protected build
+
+on:
+  workflow_call:
+    inputs:
+      entrypoint:
+        description: Repository-relative Bash script from the protected commit
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: >-
+      ${{ github.repository_owner_id == '315950500'
+      && github.ref_protected
+      && startsWith(github.ref, 'refs/heads/')
+      && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    runs-on:
+      group: dockpipe-m6
+      labels: [self-hosted, macOS, ARM64, dockpipe-m6-arm64]
+    timeout-minutes: 150
+    steps:
+      - name: Check out the protected commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Run the repository's declared build
+        shell: bash
+        env:
+          BUILD_ENTRYPOINT: ${{ inputs.entrypoint }}
+          PROTECTED_COMMIT: ${{ github.sha }}
+        run: |
+          set -eu
+          test "$(uname -sm)" = "Darwin arm64"
+          test "$(git rev-parse HEAD)" = "$PROTECTED_COMMIT"
+
+          if [[ ! "$BUILD_ENTRYPOINT" =~ ^[A-Za-z0-9_./-]+\.sh$ ]]; then
+            printf '%s\n' 'The build entrypoint must be a repository-relative .sh file.' >&2
+            exit 1
+          fi
+          case "/$BUILD_ENTRYPOINT/" in
+            //*|*/../*|*/./*|*//*)
+              printf '%s\n' 'The build entrypoint contains a noncanonical path.' >&2
+              exit 1
+              ;;
+          esac
+
+          workspace=$(pwd -P)
+          script=$(realpath "./$BUILD_ENTRYPOINT")
+          case "$script" in
+            "$workspace/"*) ;;
+            *) printf '%s\n' 'The build entrypoint resolves outside the checkout.' >&2; exit 1 ;;
+          esac
+          git ls-files --error-unmatch -- "./$BUILD_ENTRYPOINT" >/dev/null
+          test -f "$script"
+          exec /bin/bash -- "$script"
