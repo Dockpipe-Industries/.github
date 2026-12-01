@@ -52,10 +52,15 @@ jobs:
 
           workspace=$(pwd -P)
           script=$(realpath "./$BUILD_ENTRYPOINT")
-          case "$script" in
-            "$workspace/"*) ;;
-            *) printf '%s\n' 'The build entrypoint resolves outside the checkout.' >&2; exit 1 ;;
+          if [ "$script" != "$workspace/$BUILD_ENTRYPOINT" ] || [ ! -f "$script" ]; then
+            printf '%s\n' 'The build entrypoint must be a regular file with no symlinks in its path.' >&2
+            exit 1
+          fi
+
+          tree_entry=$(git ls-tree --full-tree "$PROTECTED_COMMIT" -- "$BUILD_ENTRYPOINT")
+          mode=${tree_entry%% *}
+          case "$mode" in
+            100644|100755) ;;
+            *) printf '%s\n' 'The protected commit must track the build entrypoint as a regular file.' >&2; exit 1 ;;
           esac
-          git ls-files --error-unmatch -- "./$BUILD_ENTRYPOINT" >/dev/null
-          test -f "$script"
           exec /bin/bash -- "$script"
