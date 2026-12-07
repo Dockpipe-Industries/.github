@@ -1,0 +1,14 @@
+# DockPipe Industries organization repository
+
+Start with [README.md](README.md) for the repository's shared pipeline assets,
+consumer setup, and community files. Keep the public organization profile in
+[profile/README.md](profile/README.md).
+
+- Keep organization-owned reusable workflows in `.github/workflows/`.
+  Repository-specific event configuration and merge policy belong in the
+  consuming repositories.
+- When changing a reusable workflow, verify its input contract and permissions,
+  then validate a caller against the exact revision consumers will pin.
+- For dependent pull or merge requests, use the
+  [`dorkpipe-pr-stacks` skill](https://github.com/Dockpipe-Industries/dorkpipe/tree/67efed78ef0daf09a79490d6a5128b757d568257/packages/dorkpipe/resolvers/dorkpipe/assets/skills/dorkpipe-pr-stacks)
+  to verify the chain, number its layers, and show the final landing branch.
