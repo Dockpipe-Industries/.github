@@ -4,6 +4,7 @@ Start with [README.md](README.md) for the repository's shared pipeline assets,
 consumer setup, and community files. Keep the public organization profile in
 [profile/README.md](profile/README.md).
 
+- Preserve blank lines between logical sections. Do not compress or remove spacing that aids readability.
 - Keep organization-owned reusable workflows in `.github/workflows/`.
   Repository-specific event configuration and merge policy belong in the
   consuming repositories.
