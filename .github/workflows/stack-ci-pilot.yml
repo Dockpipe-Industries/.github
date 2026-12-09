@@ -1,0 +1,50 @@
+name: Isolated stack CI pilot
+
+on:
+  pull_request:
+    branches:
+      - 'codex/stack-ci-pilot'
+      - 'codex/stack-ci-pilot-layer-*'
+    types: [opened, reopened, synchronize, edited, ready_for_review, stacked]
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    name: Pilot qualification
+    if: github.event_name == 'pull_request' || github.event.merge_group.base_ref == 'refs/heads/codex/stack-ci-pilot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: stack
+        uses: ./.github/actions/stack-ci-context
+
+      - name: Verify the candidate and select checks
+        env:
+          STACK_ROLE: ${{ steps.stack.outputs.role }}
+          CANDIDATE_SHA: ${{ github.event.merge_group.head_sha }}
+          CANDIDATE_BASE: ${{ github.event.merge_group.base_sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.ref }}
+        run: bash .github/stack-ci-pilot/qualify.sh
+
+  keep-open:
+    name: Keep pilot PRs open
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Record PR admission and block landing
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "merge_group" ]]; then
+            sleep 90
+            echo "::error::This pilot must leave its PRs open. Candidate landing is disabled."
+            exit 1
+          fi
