@@ -62,6 +62,9 @@ def main():
     if event["action"] != "checks_requested":
         raise ValueError("Expected a merge-group qualification request.")
 
+    if git("rev-parse", "--is-shallow-repository") != "false":
+        raise ValueError("Check out the queue candidate with fetch-depth 0.")
+
     group = event["merge_group"]
     landing_ref = branch_ref(os.environ["STACK_LANDING_REF"])
     approved_ref = branch_ref(os.environ["STACK_APPROVED_REF"])

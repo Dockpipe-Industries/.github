@@ -22,6 +22,14 @@ The action reports `intermediate` or `tip` for usable native metadata on an open
 
 Before adopting the action, verify that the optional work has no dependency from a required check, promotion, security scan, or review policy. Keep existing checkout and runner selection. When cancelling superseded optional runs, scope the concurrency group to the workflow and PR number so unrelated stacks and PRs cannot cancel one another. To roll back, remove the context step and restore the optional step's original condition.
 
+### Verify a controlled queue candidate
+
+The [candidate verifier](../.github/actions/verify-stack-merge-candidate/action.yml) is for a controlled benchmark whose approval ref is locked against update and deletion. Use the queue's merge-commit method, one commit per fixture layer, and check out the exact `merge_group` SHA with `fetch-depth: 0` before calling it.
+
+The event base may be the preceding queue candidate. The verifier checks it against that candidate's first parent, then follows the queued merge history back to the live landing SHA and matches the ordered approved PR heads and tree.
+
+A production caller still needs a trusted source of current stack approval and a queue protecting the landing branch. Before enabling any deferral, verify that every required test and scanning check reports on the queue candidate as well as the PR, and exercise an independent standalone control and a rejected prefix.
+
 ## Required qualification pilot
 
 Prove the landing policy in an isolated pilot before proposing any reduction in required qualification. A required merge queue can test its actual candidate through `merge_group`, but native stacks can split across groups. Verify that a selected prefix, an older qualification result, or a split group cannot land without qualification of the actual candidate. Preserve repository-specific runner, security, review, and promotion requirements.

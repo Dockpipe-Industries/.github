@@ -1,5 +1,7 @@
 name: Verify a pinned stack merge candidate
-description: Compare a GitHub merge-queue checkout with a pinned, linear stack
+description: >-
+  Compare a GitHub merge-queue checkout with a pinned, linear stack.
+  Check out the candidate with fetch-depth 0 before calling this action.
 inputs:
   landing-ref:
     description: Full ref of the protected landing branch

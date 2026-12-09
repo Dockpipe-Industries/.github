@@ -1,7 +1,10 @@
+import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-from verify import approved_stack, verify_queue_history
+from verify import approved_stack, main, verify_queue_history
 
 
 class StackCandidateTests(unittest.TestCase):
@@ -31,6 +34,19 @@ class StackCandidateTests(unittest.TestCase):
         with patch("verify.parents", side_effect=self.graph.__getitem__):
             with self.assertRaisesRegex(ValueError, "approved landing SHA"):
                 verify_queue_history(self.queue[-1], self.landing, self.heads[::-1])
+
+    def test_action_requires_full_checkout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            event = Path(directory) / "event.json"
+            event.write_text('{"action":"checks_requested"}', encoding="utf-8")
+            environment = {
+                "GITHUB_EVENT_NAME": "merge_group",
+                "GITHUB_EVENT_PATH": str(event),
+            }
+            with patch.dict(os.environ, environment):
+                with patch("verify.git", return_value="true"):
+                    with self.assertRaisesRegex(ValueError, "fetch-depth 0"):
+                        main()
 
     def test_refuses_ambiguous_anchor(self):
         self.graph[self.heads[2]].append("f" * 40)
