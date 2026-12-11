@@ -43,3 +43,9 @@ The advisory is a deterministic Actions check. The
 lives in DorkPipe and guides coding assistants through stack review across
 providers. [`AGENTS.md`](AGENTS.md) gives coding assistants guidance when
 working in this repository.
+
+### Stack context for optional CI
+
+The [stack context action](.github/actions/stack-ci-context/action.yml) classifies
+GitHub's native PR event for optional work. See the [CI guide](docs/stack-aware-ci.md)
+for the caller, rollback, and prerequisites for changing required qualification.
