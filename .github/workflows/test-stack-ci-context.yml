@@ -1,0 +1,43 @@
+name: Test stack CI context
+
+on:
+  pull_request:
+    paths:
+      - '.github/actions/stack-ci-context/**'
+      - '.github/actions/verify-stack-merge-candidate/**'
+      - '.github/workflows/test-stack-ci-context.yml'
+  push:
+    paths:
+      - '.github/actions/stack-ci-context/**'
+      - '.github/actions/verify-stack-merge-candidate/**'
+      - '.github/workflows/test-stack-ci-context.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - run: node --test .github/actions/stack-ci-context/classify.test.mjs
+
+      - name: Test pinned merge candidate verification
+        working-directory: .github/actions/verify-stack-merge-candidate
+        run: python3 -B -m unittest -q test_verify.py
+
+      - uses: ./.github/actions/stack-ci-context
+        id: stack
+
+      - name: Verify the composite output
+        env:
+          STACK_ROLE: ${{ steps.stack.outputs.role }}
+        run: |
+          case "$STACK_ROLE" in
+            full|tip|intermediate) ;;
+            *) exit 1 ;;
+          esac
