@@ -43,3 +43,59 @@ The advisory is a deterministic Actions check. The
 lives in DorkPipe and guides coding assistants through stack review across
 providers. [`AGENTS.md`](AGENTS.md) gives coding assistants guidance when
 working in this repository.
+
+### Source language policy
+
+Call [source-languages.yml](.github/workflows/source-languages.yml) from a job
+with read-only contents access. Replace the placeholder with the reviewed
+40-character commit before use.
+
+```yaml
+jobs:
+  languages:
+    permissions:
+      contents: read
+    uses: Dockpipe-Industries/.github/.github/workflows/source-languages.yml@<commit>
+    with:
+      allowed-languages: PipeLang, PipeView
+```
+
+Use comma-separated, case-insensitive programming language names from
+[GitHub Linguist](https://github.com/github-linguist/linguist/blob/ebda35ed17a8c60935e25f0a9845507b1417e479/lib/linguist/languages.yml)
+or PipeLang and PipeView. For example, use `Go, TypeScript` for a mixed
+repository. Unknown names fail the job. No secrets or caller code execution
+are needed.
+
+The check examines all tracked paths. Exact filenames take precedence over
+extensions. A shared extension passes if any matching language is allowed.
+Markdown, JSON, YAML, XML, TXT and CSV extensions are reserved for data and
+documentation. Unknown files pass. This naming check cannot detect disguised
+source, embedded code or arbitrary extensionless scripts.
+
+### Repository file policy
+
+Use [repository-files.yml](.github/workflows/repository-files.yml) independently
+or alongside the language check. Enable one or more checks. Booleans default
+to false and a zero size limit disables size checks. The example uses 10 MiB.
+
+```yaml
+jobs:
+  files:
+    permissions:
+      contents: read
+    uses: Dockpipe-Industries/.github/.github/workflows/repository-files.yml@<commit>
+    with:
+      block-binaries: true
+      block-vendored-dependencies: true
+      block-archives: true
+      max-file-bytes: 10485760
+```
+
+The workflow checks the current Git tree. Size is the Git blob size in bytes,
+so a file exactly at the limit passes. It reads up to 512 bytes of each regular
+file for known signatures and checks extensions. ZIP-based office documents
+also count as archives. It never unpacks archives or follows symlinks.
+Dependency checks recognize conventional directories such as `vendor/`,
+`node_modules/` and `third_party/`, leaving first-party `packages/` alone.
+The checks cannot identify arbitrary copied source, external LFS payloads,
+submodule contents or every binary format.
