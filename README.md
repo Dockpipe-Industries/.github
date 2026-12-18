@@ -52,3 +52,31 @@ working in this repository.
 The [stack context action](.github/actions/stack-ci-context/action.yml) classifies
 GitHub's native PR event for optional work. See the [CI guide](docs/stack-aware-ci.md)
 for the caller, rollback, and prerequisites for changing required qualification.
+
+### Source language policy
+
+Call [source-languages.yml](.github/workflows/source-languages.yml) from a job
+with read-only contents access. Replace the placeholder with the reviewed
+40-character commit before use.
+
+```yaml
+jobs:
+  languages:
+    permissions:
+      contents: read
+    uses: Dockpipe-Industries/.github/.github/workflows/source-languages.yml@<commit>
+    with:
+      allowed-languages: PipeLang, PipeView
+```
+
+Use comma-separated, case-insensitive programming language names from
+[GitHub Linguist](https://github.com/github-linguist/linguist/blob/ebda35ed17a8c60935e25f0a9845507b1417e479/lib/linguist/languages.yml)
+or PipeLang and PipeView. For example, use `Go, TypeScript` for a mixed
+repository. Unknown names fail the job. No secrets or caller code execution
+are needed.
+
+The check examines all tracked paths. Exact filenames take precedence over
+extensions. A shared extension passes if any matching language is allowed.
+Markdown, JSON, YAML, XML, TXT and CSV extensions are reserved for data and
+documentation. Unknown files pass. This naming check cannot detect disguised
+source, embedded code or arbitrary extensionless scripts.
