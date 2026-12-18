@@ -1,0 +1,131 @@
+name: Repository file policy
+on:
+  workflow_call:
+    inputs:
+      block-binaries:
+        description: Reject compiled file extensions and binary signatures
+        type: boolean
+        default: false
+      block-vendored-dependencies:
+        description: Reject conventional dependency directories
+        type: boolean
+        default: false
+      block-archives:
+        description: Reject archives and compressed files, including ZIP containers
+        type: boolean
+        default: false
+      max-file-bytes:
+        description: Maximum Git blob size in bytes, zero disables the limit
+        type: number
+        default: 0
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Inspect tracked files without executing or extracting them
+        shell: bash
+        env:
+          BLOCK_BINARIES: ${{ inputs.block-binaries }}
+          BLOCK_VENDOR: ${{ inputs.block-vendored-dependencies }}
+          BLOCK_ARCHIVES: ${{ inputs.block-archives }}
+          MAX_BYTES: ${{ inputs.max-file-bytes }}
+        run: |
+          set -euo pipefail
+          inventory=$(mktemp)
+          trap 'rm -f "$inventory"' EXIT
+          git ls-tree -rlz HEAD > "$inventory"
+          node - "$inventory" <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const { O_RDONLY, O_NOFOLLOW } = fs.constants;
+
+          const binaries = process.env.BLOCK_BINARIES === 'true';
+          const archives = process.env.BLOCK_ARCHIVES === 'true';
+          const dependencies = process.env.BLOCK_VENDOR === 'true';
+          const limit = Number(process.env.MAX_BYTES);
+          assert.ok(Number.isSafeInteger(limit) && limit >= 0, 'Invalid maximum file size');
+          assert.ok(binaries || archives || dependencies || limit > 0, 'Select at least one file check');
+
+          function isDependency(path) {
+            const directories = path.toLowerCase().split('/').slice(0, -1);
+            return directories.some(name => [
+              'vendor', 'vendored', 'third_party', 'third-party', 'thirdparty',
+              'node_modules', 'bower_components', 'site-packages', '.venv',
+              '.pnpm-store', '.gradle', 'pods', 'carthage'
+            ].includes(name));
+          }
+
+          function isBinary(path, header) {
+            const magic = header.subarray(0, 4).toString('hex');
+            return ['7f454c46', 'feedface', 'feedfacf', 'cefaedfe', 'cffaedfe',
+                    'cafebabe', 'bebafeca', 'cafebabf', 'bfbafeca', '0061736d',
+                    '4243c0de', '6465780a'].includes(magic) ||
+              header.subarray(0, 2).toString('hex') === '4d5a' ||
+              header.subarray(0, 8).toString() === '!<arch>\n' ||
+              /\.(exe|dll|obj|o|a|lib|so(\.\d+)*|dylib|class|pyc|pyo|wasm|pdb|node|ko|rlib|dex|bc)$/i.test(path);
+          }
+
+          function isArchive(path, header) {
+            const magic = header.subarray(0, 8).toString('hex');
+            return ['504b0304', '504b0506', '504b0708', '1f8b', '425a68', 'fd377a585a00',
+                    '377abcaf271c', '526172211a07', '28b52ffd', '04224d18', '4d534346']
+              .some(prefix => magic.startsWith(prefix)) ||
+              header.subarray(257, 262).toString() === 'ustar' ||
+              /\.(zip|7z|rar|tar|tgz|gz|bz2|tbz2?|xz|txz|zst|lz4|jar|war|aar|apk|whl|nupkg|deb|rpm|cab)$/i.test(path);
+          }
+
+          function readHeader(path) {
+            const descriptor = fs.openSync(path, O_RDONLY | O_NOFOLLOW);
+            try {
+              const buffer = Buffer.alloc(512);
+              const length = fs.readSync(descriptor, buffer, 0, buffer.length, 0);
+              return buffer.subarray(0, length);
+            } finally {
+              fs.closeSync(descriptor);
+            }
+          }
+
+          assert.ok(isDependency('src/Vendor/lib/file'));
+          assert.ok(!isDependency('packages/Example/pipelang.lock.json'));
+          assert.ok(isBinary('renamed.txt', Buffer.from('7f454c46', 'hex')));
+          assert.ok(isArchive('renamed.bin', Buffer.from('504b0304', 'hex')));
+          assert.ok(!isBinary('image.png', Buffer.from('89504e47', 'hex')));
+          assert.ok(!isArchive('notes.txt', Buffer.from('example')));
+
+          let failures = 0;
+          for (const record of fs.readFileSync(process.argv[2], 'utf8').split('\0')) {
+            if (!record)
+              continue;
+
+            const tab = record.indexOf('\t');
+            assert.ok(tab > 0);
+            const [mode, type, id, size] = record.slice(0, tab).split(/\s+/);
+            const path = record.slice(tab + 1);
+            const problems = [];
+            if (dependencies && isDependency(path))
+              problems.push('vendored dependency');
+            if (limit && Number(size) > limit)
+              problems.push(size + ' bytes exceeds ' + limit);
+            if (type === 'blob' && mode !== '120000' && (binaries || archives)) {
+              const header = readHeader(path);
+              if (binaries && isBinary(path, header))
+                problems.push('compiled binary');
+              if (archives && isArchive(path, header))
+                problems.push('archive');
+            }
+            if (problems.length) {
+              if (failures < 50)
+                console.error('Rejected ' + JSON.stringify(path) + ' (' + problems.join(', ') + ')');
+              failures++;
+            }
+          }
+          console.log('Rejected paths: ' + failures);
+          if (failures)
+            process.exitCode = 1;
+          NODE
