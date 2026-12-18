@@ -20,6 +20,9 @@ its own schedule.
   takes an open stack member's PR number. It reads GitHub's native stack and
   warns when an open layer's title differs from its position, stack size, or
   landing branch. It uses read-only pull request access.
+  Private repositories in this organization run the advisory on
+  `dockpipe-linux-x64` with Bash, curl and jq. Other callers use
+  `ubuntu-latest`. The advisory does not check out caller code.
 - **Caller example:** [`check-pr-stack-title.yml`](.github/workflows/check-pr-stack-title.yml)
   shows the PR triggers and manual dispatch input. In another repository, use
   this job reference and replace the SHA when adopting a reviewed update.
