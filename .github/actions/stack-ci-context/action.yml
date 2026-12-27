@@ -1,0 +1,13 @@
+name: Read stack CI context
+description: Classify native GitHub stack metadata for advisory jobs
+outputs:
+  role:
+    description: intermediate, tip, or full (the fallback for all other events)
+    value: ${{ steps.classify.outputs.role }}
+runs:
+  using: composite
+  steps:
+    - name: Classify the GitHub event
+      id: classify
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/classify.mjs"
