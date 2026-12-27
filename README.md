@@ -5,6 +5,11 @@ organization files. The [organization profile](profile/README.md) introduces
 DockPipe Industries, and the [security policy](SECURITY.md) explains how to
 report a vulnerability.
 
+## Organization project automation
+
+[Dev story release](docs/dev-story-release.md) moves linked stories to Ready for
+Release after their pull requests land in `dev`. It runs centrally on `main`.
+
 ## Reusable pipeline assets
 
 Store organization-owned workflows that other repositories call in
@@ -20,6 +25,9 @@ its own schedule.
   takes an open stack member's PR number. It reads GitHub's native stack and
   warns when an open layer's title differs from its position, stack size, or
   landing branch. It uses read-only pull request access.
+  Private repositories in this organization run the advisory on
+  `dockpipe-linux-x64` with Bash, curl and jq. Other callers use
+  `ubuntu-latest`. The advisory does not check out caller code.
 - **Caller example:** [`check-pr-stack-title.yml`](.github/workflows/check-pr-stack-title.yml)
   shows the PR triggers and manual dispatch input. In another repository, use
   this job reference and replace the SHA when adopting a reviewed update.
@@ -43,6 +51,12 @@ The advisory is a deterministic Actions check. The
 lives in DorkPipe and guides coding assistants through stack review across
 providers. [`AGENTS.md`](AGENTS.md) gives coding assistants guidance when
 working in this repository.
+
+### Stack context for optional CI
+
+The [stack context action](.github/actions/stack-ci-context/action.yml) classifies
+GitHub's native PR event for optional work. See the [CI guide](docs/stack-aware-ci.md)
+for the caller, rollback, and prerequisites for changing required qualification.
 
 ### Source language policy
 

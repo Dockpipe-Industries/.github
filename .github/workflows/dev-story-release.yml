@@ -1,0 +1,67 @@
+name: Dev story release
+
+on:
+  schedule:
+    - cron: '4,14,24,34,44,54 * * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/actions/dev-story-release/**'
+      - '.github/workflows/dev-story-release.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node --test .github/actions/dev-story-release/*.test.mjs
+
+  reconcile:
+    needs: test
+    if: >-
+      github.repository == 'Dockpipe-Industries/.github' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: dev-story-release
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Find the last successful scheduled run
+        id: checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(gh api 'repos/{owner}/{repo}/actions/workflows/dev-story-release.yml/runs?event=schedule&status=success&branch=main&per_page=1' --jq '.workflow_runs[0].created_at // empty')
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          client-id: Iv23liPhnnSI0uuvjcC7
+          owner: ${{ github.repository_owner }}
+          permission-contents: read
+          permission-issues: read
+          permission-pull-requests: read
+          permission-organization-projects: ${{ github.event_name == 'schedule' && 'write' || 'read' }}
+
+      - name: Reconcile linked stories (manual runs only preview)
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          PREVIOUS_RUN: ${{ steps.checkpoint.outputs.previous }}
+        run: node .github/actions/dev-story-release/sync.mjs

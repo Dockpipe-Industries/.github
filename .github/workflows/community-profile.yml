@@ -2,11 +2,17 @@ name: Community profile
 on:
   push:
     branches: [main, dev]
+  merge_group:
+    types: [checks_requested]
   pull_request:
     branches: [main, dev]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-community-profile-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   profile:
     name: Community profile
