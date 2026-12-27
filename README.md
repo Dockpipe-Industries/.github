@@ -5,6 +5,11 @@ organization files. The [organization profile](profile/README.md) introduces
 DockPipe Industries, and the [security policy](SECURITY.md) explains how to
 report a vulnerability.
 
+## Organization project automation
+
+[Dev story release](docs/dev-story-release.md) moves linked stories to Ready for
+Release after their pull requests land in `dev`. It runs centrally on `main`.
+
 ## Reusable pipeline assets
 
 Store organization-owned workflows that other repositories call in
