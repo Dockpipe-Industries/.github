@@ -1,0 +1,113 @@
+name: Source language policy
+on:
+  workflow_call:
+    inputs:
+      allowed-languages:
+        description: Comma-separated programming language names from Linguist, PipeLang or PipeView
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Check tracked filenames against the language policy
+        shell: bash
+        env:
+          ALLOWED_LANGUAGES: ${{ inputs.allowed-languages }}
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cd "$work"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://raw.githubusercontent.com/github-linguist/linguist/ebda35ed17a8c60935e25f0a9845507b1417e479/lib/linguist/languages.yml \
+            -o languages.yml
+          echo 'bd94f41e98cbba24ccd0aa4349fa785a908e0a00dafdca878b14ba3d14f2b0ef  languages.yml' | sha256sum --check
+          yq -o=json '.' languages.yml > catalog.json
+          git -C "$GITHUB_WORKSPACE" ls-tree -rz --name-only HEAD > paths
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const catalog = JSON.parse(fs.readFileSync('catalog.json', 'utf8'));
+          catalog.PipeLang = {type: 'programming', extensions: ['.pipe']};
+          catalog.PipeView = {type: 'programming', extensions: ['.pview', '.pipeview']};
+
+          const languages = new Set();
+          const filenames = new Map();
+          const extensions = new Map();
+
+          function register(index, patterns, language) {
+            for (const pattern of patterns ?? []) {
+              const key = pattern.toLowerCase();
+              if (!index.has(key))
+                index.set(key, []);
+              index.get(key).push(language);
+            }
+          }
+
+          for (const [name, definition] of Object.entries(catalog)) {
+            if (definition.type !== 'programming')
+              continue;
+
+            languages.add(name.toLowerCase());
+            register(filenames, definition.filenames, name);
+            register(extensions, definition.extensions, name);
+          }
+
+          function parseAllowed(input) {
+            const allowed = new Set(input.split(',').map(name => name.trim().toLowerCase()));
+            for (const name of allowed) {
+              if (!languages.has(name))
+                throw new Error('Unknown or empty programming language ' + JSON.stringify(name));
+            }
+            return allowed;
+          }
+
+          function violations(path, allowed) {
+            const file = path.split('/').pop().toLowerCase();
+            let matches = filenames.get(file);
+            // Prefer exact names (CMakeLists.txt) and compound suffixes (.cmake.in).
+            if (!matches && !/\.(md|txt|csv|json|xml|ya?ml)$/.test(file)) {
+              for (let dot = file.indexOf('.'); dot >= 0; dot = file.indexOf('.', dot + 1)) {
+                matches = extensions.get(file.slice(dot));
+                if (matches)
+                  break;
+              }
+            }
+            if (!matches || matches.some(name => allowed.has(name.toLowerCase())))
+              return [];
+            return matches;
+          }
+
+          const packages = parseAllowed('PipeLang, PipeView');
+          for (const file of ['a.pipe', 'a.pview', 'a.pipeview', 'a.JSON', 'a.yaml', 'a.yml',
+                              'a.xml', 'a.csv', 'a.txt', 'README.md', 'image.png', 'unknown.xyzabc'])
+            assert.deepEqual(violations(file, packages), []);
+          for (const file of ['nested/helper.PY', 'a.cpp', 'a.sh', 'a.go', 'a.rs', 'a.ts',
+                              'CMakeLists.txt', 'build.cmake.in', 'Dockerfile', 'Makefile'])
+            assert.ok(violations(file, packages).length, file);
+          assert.deepEqual(violations('a.go', parseAllowed('Go, TypeScript')), []);
+          assert.ok(violations('a.pipe', parseAllowed('Go')).length);
+          assert.throws(() => parseAllowed('PipeLagn'));
+
+          const allowed = parseAllowed(process.env.ALLOWED_LANGUAGES);
+          const paths = fs.readFileSync('paths', 'utf8').split('\0');
+          let count = 0;
+          for (const path of paths) {
+            const matches = violations(path, allowed);
+            if (matches.length) {
+              if (count < 50)
+                console.error('Disallowed source ' + JSON.stringify(path) + ' (' + matches.join(', ') + ')');
+              count++;
+            }
+          }
+          console.log('Disallowed source files: ' + count);
+          if (count)
+            process.exitCode = 1;
+          NODE
