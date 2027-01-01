@@ -56,6 +56,25 @@ and force-push protection, PR review and thread resolution, stale review
 dismissal, strict up-to-date checks and the tested dev merge queue. Verify
 no unapproved bypasses. Never copy rule IDs or reuse an unrelated app identity.
 
+**Default dev merge queue.** Include the queue in every new repository plan
+without an opt-in question. During authorized hosted setup, configure it even
+when the repository starts without a queue. Keep audits read-only.
+
+1. Verify every required check runs under its exact name and integration on
+   both PRs and `merge_group` with `checks_requested`. Fix missing triggers
+   before enforcement so queued candidates can pass.
+2. Inspect effective rules for `dev`, including inherited rules. Reuse an
+   equivalent active queue. If absent, create a separate active branch ruleset
+   with only the `merge_queue` rule targeting `refs/heads/dev`, no bypass
+   actors and the current PipeLang dev queue parameters. Preserve other
+   protections. Report conflicting rules instead of stacking duplicate queues.
+3. Read back the effective rule and compare its parameters with PipeLang.
+   Record the ruleset and verification result. If access or plan limits block
+   setup, report the exact gap and leave setup incomplete. Keep existing checks
+   enforced. Queue configuration grants no permission to enqueue a PR.
+4. On the first authorized enqueue, verify required checks on the merge-group
+   SHA. Until then, distinguish configuration from a tested queue run.
+
 **CI and security.** Require real test and test-windows checks, plus CodeQL
 (Actions) and CodeQL (C/C++) where applicable. For a different stack identify
 equivalent real analysis before selecting checks. Do not produce dummy green
