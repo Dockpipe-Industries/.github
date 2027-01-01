@@ -5,6 +5,15 @@ organization files. The [organization profile](profile/README.md) introduces
 DockPipe Industries, and the [security policy](SECURITY.md) explains how to
 report a vulnerability.
 
+## Repository setup skill
+
+Use [dpi-repository-setup](.agents/skills/dpi-repository-setup/SKILL.md) to
+interview a project owner and plan a repository and backlog using the
+organization's delivery and security standards. Install the portable
+`dockpipe-repository-setup` skill from the
+[DockPipe skills package](https://github.com/Dockpipe-Industries/dockpipe-packages/tree/dev/packages/dockpipe-skills)
+alongside it. The profile supplies policy and the shared skill runs the interview.
+
 ## Organization project automation
 
 [Dev story release](docs/dev-story-release.md) moves linked stories to Ready for
